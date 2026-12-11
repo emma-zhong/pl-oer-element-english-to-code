@@ -1,7 +1,7 @@
 {
   "uuid": "3DE52DF3-5E3C-48B1-942E-4CA227005A6C",
-  "name": "English to Code Element Examples",
-  "title": "English to Code PrairieLearn Element",
+  "name": "English to Code Element",
+  "title": "Example Course",
   "options": {
     "useNewQuestionRenderer": true,
     "questionsReceiveUserData": true
