@@ -5,7 +5,7 @@ plan into generated code and a result preview. Students can review the code befo
 is graded by its output.
 
 This project was developed at the University of California, Berkeley through the STAR
-Assessments for Mastery Learning course. Go Bears!
+Assessments for Mastery Learning course. Go Bears 🐻
 
 - [STAR project slide deck](https://docs.google.com/presentation/d/1KWZ33PbI-q3BZpCrBtLpXyHHr3IE2aNnRuWfWk1xBgE/edit?usp=sharing)
 - Element: `elements/english-to-code`
