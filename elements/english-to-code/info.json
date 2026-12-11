@@ -1,0 +1,11 @@
+{
+  "controller": "english-to-code.py",
+  "dependencies": {
+    "elementScripts": [
+      "english-to-code.js"
+    ],
+    "elementStyles": [
+      "english-to-code.css"
+    ]
+  }
+}

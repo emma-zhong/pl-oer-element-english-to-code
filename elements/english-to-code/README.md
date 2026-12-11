@@ -1,4 +1,4 @@
-# `pl-intent-console-dictionary`
+# `english-to-code`
 
 This element maps a student's English analysis plan through an instructor-authored
 canonical dictionary, generates editable code, previews the result, and grades the

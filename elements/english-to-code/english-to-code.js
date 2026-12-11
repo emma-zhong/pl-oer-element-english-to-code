@@ -30,13 +30,13 @@
     if (section.__plStudyTelemetryInitialized) return
     section.__plStudyTelemetryInitialized = true
 
-    const name = section.getAttribute('data-pl-intent-console-dictionary')
+    const name = section.getAttribute('data-english-to-code')
     const startedInput = section.querySelector('[data-pl-study-started]')
     const elapsedInput = section.querySelector('[data-pl-study-elapsed]')
     const editInput = section.querySelector('[data-pl-study-edit-count]')
     const insertedInput = section.querySelector('[data-pl-study-inserted-count]')
     const deletedInput = section.querySelector('[data-pl-study-deleted-count]')
-    const editor = section.querySelector('.pl-intent-console-dictionary-code')
+    const editor = section.querySelector('.english-to-code-code')
     const timer = section.querySelector('[data-pl-study-timer]')
     const limitSeconds = inputNumber({ value: section.getAttribute('data-time-limit-seconds') })
     const storageKey = 'pl-study-start:' + window.location.pathname + ':' + name
@@ -85,7 +85,7 @@
   }
 
   function initializeAllTelemetry () {
-    document.querySelectorAll('[data-pl-intent-console-dictionary]').forEach(initializeTelemetry)
+    document.querySelectorAll('[data-english-to-code]').forEach(initializeTelemetry)
   }
 
   // Every intent-console element ships this script; only bind the handlers once.
@@ -191,7 +191,7 @@
     if (!form || !form.querySelectorAll) return
     const submitter = event.submitter
     const label = submitter ? [submitter.name, submitter.value, submitter.textContent].join(' ').toLowerCase() : ''
-    form.querySelectorAll('[data-pl-intent-console-dictionary]').forEach(function (section) {
+    form.querySelectorAll('[data-english-to-code]').forEach(function (section) {
       if (section.__plStudyUpdateElapsed) section.__plStudyUpdateElapsed()
       if (label.includes('grade')) {
         let action = form.querySelector('input[name="' + CSS.escape(section.dataset.actionName) + '"]')

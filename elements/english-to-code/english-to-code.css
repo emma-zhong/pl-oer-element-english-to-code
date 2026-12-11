@@ -1,4 +1,4 @@
-.pl-intent-console-dictionary {
+.english-to-code {
   border: 1px solid #d8dee4;
   border-radius: 0.5rem;
   background: #fff;
@@ -6,40 +6,40 @@
   margin: 1rem 0;
 }
 
-.pl-intent-console-dictionary-field + .pl-intent-console-dictionary-field {
+.english-to-code-field + .english-to-code-field {
   margin-top: 1rem;
 }
 
-.pl-intent-console-dictionary-label,
-.pl-intent-console-dictionary-preview-title {
+.english-to-code-label,
+.english-to-code-preview-title {
   display: block;
   font-weight: 600;
   margin-bottom: 0.35rem;
 }
 
-.pl-intent-console-dictionary-english {
+.english-to-code-english {
   resize: vertical;
 }
 
-.pl-intent-console-dictionary-code,
-.pl-intent-console-dictionary-submitted-code {
+.english-to-code-code,
+.english-to-code-submitted-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-size: 0.9rem;
   line-height: 1.45;
 }
 
-.pl-intent-console-dictionary-code {
+.english-to-code-code {
   resize: vertical;
   white-space: pre;
 }
 
-.pl-intent-console-dictionary-hint {
+.english-to-code-hint {
   color: #5f6872;
   font-size: 0.85rem;
   margin: 0.35rem 0 0;
 }
 
-.pl-intent-console-dictionary-actions {
+.english-to-code-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -47,21 +47,21 @@
   margin-top: 0.5rem;
 }
 
-.pl-intent-console-dictionary-actions .pl-intent-console-dictionary-hint {
+.english-to-code-actions .english-to-code-hint {
   margin: 0;
 }
 
-.pl-intent-console-dictionary-preview {
+.english-to-code-preview {
   margin-top: 1rem;
 }
 
-.pl-intent-console-dictionary-preview td,
-.pl-intent-console-dictionary-preview th {
+.english-to-code-preview td,
+.english-to-code-preview th {
   white-space: nowrap;
 }
 
-.pl-intent-console-dictionary-submitted-source,
-.pl-intent-console-dictionary-submitted-code {
+.english-to-code-submitted-source,
+.english-to-code-submitted-code {
   border: 1px solid #d8dee4;
   border-radius: 0.25rem;
   background: #f6f8fa;

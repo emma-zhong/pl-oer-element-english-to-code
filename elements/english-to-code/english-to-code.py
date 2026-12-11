@@ -17,7 +17,7 @@ import chevron
 import lxml.html
 import prairielearn as pl
 
-TEMPLATE_FILE = "pl-intent-console-dictionary.mustache"
+TEMPLATE_FILE = "english-to-code.mustache"
 DEFAULT_ROW_LIMIT = 20
 DEFAULT_MAX_RUNS = 10
 MAX_GRADE_ROWS = 10000
@@ -64,10 +64,10 @@ MAX_FRAME_ROWS = 100000
 MAX_JOIN_PRODUCT = 2000000
 MAX_PYTHON_AST_NODES = 500
 SUPPORTED_OUTPUT_MODES = {"sql", "pandas", "polars"}
-LOG_PREFIX = "pl-intent-console-dictionary"
+LOG_PREFIX = "english-to-code"
 LOG_FILE = os.environ.get(
-    "ENGLISH_TO_SQL_DICTIONARY_LOG_FILE",
-    "/tmp/pl-intent-console-dictionary.log",
+    "ENGLISH_TO_CODE_LOG_FILE",
+    "/tmp/english-to-code.log",
 )
 
 PLAN_ERROR_MESSAGES = {
@@ -414,12 +414,12 @@ def prepare(element_html, data):
     attrs = _attributes(element_html)
     if attrs["output_mode"] not in SUPPORTED_OUTPUT_MODES:
         raise ValueError(
-            "The draft pl-intent-console-dictionary supports output-mode values "
+            "The draft english-to-code supports output-mode values "
             '"sql", "pandas", and "polars".'
         )
     if attrs["input_modes"] != "english":
         raise ValueError(
-            'The draft pl-intent-console-dictionary only supports input-modes="english".'
+            'The draft english-to-code only supports input-modes="english".'
         )
     if attrs["row_limit"] <= 0 or attrs["max_runs"] <= 0:
         raise ValueError("row-limit and max-runs must both be positive.")
@@ -1667,7 +1667,7 @@ def _proxy_call(data, job, method, body=None):
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
             # Cloudflare blocks the default Python-urllib User-Agent (error 1010).
-            "User-Agent": "pl-intent-console",
+            "User-Agent": "english-to-code",
         },
         method=method,
     )

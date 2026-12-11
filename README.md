@@ -8,7 +8,7 @@ This project was developed at the University of California, Berkeley through the
 Assessments for Mastery Learning course. Go Bears!
 
 - [STAR project slide deck](https://docs.google.com/presentation/d/1KWZ33PbI-q3BZpCrBtLpXyHHr3IE2aNnRuWfWk1xBgE/edit?usp=sharing)
-- Element: `elements/pl-intent-console-dictionary`
+- Element: `elements/english-to-code`
 - Course instance: **Examples**
 - Assessment: **Example Questions**
 
@@ -90,7 +90,7 @@ fresh UUID. Each question provides:
 Add the element to `question.html`:
 
 ```html
-<pl-intent-console-dictionary
+<english-to-code
   answers-name="customer_count"
   database-schema="database_schema.json"
   input-modes="english"
@@ -102,7 +102,7 @@ Add the element to `question.html`:
   max-runs="10"
   row-limit="20"
   weight="1">
-</pl-intent-console-dictionary>
+</english-to-code>
 ```
 
 Answer names must be unique within a question.
