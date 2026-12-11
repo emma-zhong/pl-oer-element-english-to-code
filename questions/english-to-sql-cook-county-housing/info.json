@@ -1,0 +1,15 @@
+{
+  "uuid": "035F4EAD-4EEE-4E65-86F5-B8C41D65748E",
+  "title": "Cook County housing: English analysis plan to SQL",
+  "topic": "Coding",
+  "tags": [],
+  "type": "v3",
+  "singleVariant": true,
+  "preferences": {
+    "problem_variant": {
+      "type": "string",
+      "enum": ["task_a", "task_b"],
+      "default": "task_b"
+    }
+  }
+}

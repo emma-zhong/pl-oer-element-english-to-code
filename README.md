@@ -10,8 +10,13 @@ This project was developed at the University of California, Berkeley through the
 Assessments for Mastery Learning course. Go Bears!
 
 - [STAR project slide deck](https://docs.google.com/presentation/d/1KWZ33PbI-q3BZpCrBtLpXyHHr3IE2aNnRuWfWk1xBgE/edit?usp=sharing)
-- Example question: `questions/english-to-sql-transactions`
+- Customer-spending example: `questions/english-to-sql-transactions`
+- Cook County housing example: `questions/english-to-sql-cook-county-housing`
 - Example assessment: **English to Code Element Examples**
+
+## Example preview
+
+![Customer-spending English-to-SQL question](questions/english-to-sql-transactions/screenshot0.png)
 
 ## Student workflow
 
@@ -32,7 +37,7 @@ not exact code text.
 ## Tested model and supported modes
 
 The Fall 2026 user study used OpenAI `gpt-4.1-mini` through an OpenAI-compatible
-asynchronous proxy. The included example and assessment demonstrate the SQL mode.
+asynchronous proxy. The included examples and assessment demonstrate the SQL mode.
 The implementation also contains a pandas adapter.
 
 > **Known limitation:** The Polars adapter does not work and is not supported in this
@@ -159,6 +164,8 @@ generated code. Apply the institution's student-data access and retention policy
 - `elements/pl-intent-console-dictionary/`: element controller, template, JavaScript,
   CSS, and PrairieLearn registration.
 - `questions/english-to-sql-transactions/`: complete CSV-backed SQL example.
+- `questions/english-to-sql-cook-county-housing/`: nested-aggregation housing example
+  with two configurable task variants.
 - `courseInstances/Example/`: an assessment containing every packaged example.
 - `.devcontainer/`: reproducible local PrairieLearn configuration.
 

@@ -20,6 +20,15 @@
           "points": 1,
           "triesPerVariant": 99999,
           "maxPoints": 1
+        },
+        {
+          "id": "english-to-sql-cook-county-housing",
+          "points": 1,
+          "triesPerVariant": 99999,
+          "maxPoints": 1,
+          "preferences": {
+            "problem_variant": "task_b"
+          }
         }
       ]
     }
