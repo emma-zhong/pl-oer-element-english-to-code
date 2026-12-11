@@ -1,0 +1,27 @@
+{
+  "uuid": "DC79F702-DE35-485E-B222-BED3A9BD5DC7",
+  "type": "Homework",
+  "title": "English to Code Element Examples",
+  "set": "Homework",
+  "number": "1",
+  "shuffleQuestions": false,
+  "allowAccess": [
+    {
+      "startDate": "2020-01-01T00:00:01",
+      "endDate": "2099-12-31T23:59:59"
+    }
+  ],
+  "zones": [
+    {
+      "title": "Examples",
+      "questions": [
+        {
+          "id": "english-to-sql-transactions",
+          "points": 1,
+          "triesPerVariant": 99999,
+          "maxPoints": 1
+        }
+      ]
+    }
+  ]
+}

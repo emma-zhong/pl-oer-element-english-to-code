@@ -1,0 +1,25 @@
+{
+  "uuid": "3DE52DF3-5E3C-48B1-942E-4CA227005A6C",
+  "name": "English to Code Element Examples",
+  "title": "English to Code PrairieLearn Element",
+  "options": {
+    "useNewQuestionRenderer": true,
+    "questionsReceiveUserData": true
+  },
+  "assessmentSets": [
+    {
+      "name": "Homework",
+      "abbreviation": "HW",
+      "heading": "Element examples",
+      "color": "blue1"
+    }
+  ],
+  "topics": [
+    {
+      "name": "Coding",
+      "color": "blue2",
+      "description": "Data analysis and generated code."
+    }
+  ],
+  "tags": []
+}

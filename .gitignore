@@ -1,0 +1,6 @@
+.DS_Store
+.env
+.devcontainer/.env
+**/llm_config.json
+**/__pycache__/
+*.pyc

@@ -1,0 +1,5 @@
+{
+  "proxy_url": "https://YOUR_PROXY_HOST",
+  "token": "PASTE_YOUR_ENGLISH_TO_SQL_PROXY_TOKEN_HERE",
+  "model": "gpt-4.1-mini"
+}

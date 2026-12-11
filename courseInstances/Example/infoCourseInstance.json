@@ -1,0 +1,12 @@
+{
+  "uuid": "155735E3-09F0-490F-A3A1-1EFC4D212CC2",
+  "shortName": "Example",
+  "longName": "English to Code Examples",
+  "allowAccess": [
+    {
+      "institution": "Any",
+      "startDate": "2020-01-01T00:00:01",
+      "endDate": "2099-12-31T23:59:59"
+    }
+  ]
+}
