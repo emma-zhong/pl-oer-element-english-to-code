@@ -6,9 +6,13 @@ services:
       HOST_JOBS_DIR: /tmp/dir-for-ag-jobqueue
       PL_CONFIG_PATH: /course/.devcontainer/prairielearn-config.json
       PYTHONDONTWRITEBYTECODE: "1"
-      ENGLISH_TO_SQL_PROXY_URL: ${ENGLISH_TO_SQL_PROXY_URL:?Set the proxy URL in .devcontainer/.env}
-      ENGLISH_TO_SQL_PROXY_TOKEN: ${ENGLISH_TO_SQL_PROXY_TOKEN:?Set the private proxy token in .devcontainer/.env}
+      ENGLISH_TO_SQL_TRANSPORT: ${ENGLISH_TO_SQL_TRANSPORT:-}
       ENGLISH_TO_SQL_MODEL: ${ENGLISH_TO_SQL_MODEL:-gpt-4.1-mini}
+      ENGLISH_TO_SQL_API_URL: ${ENGLISH_TO_SQL_API_URL:-}
+      ENGLISH_TO_SQL_BASE_URL: ${ENGLISH_TO_SQL_BASE_URL:-}
+      ENGLISH_TO_SQL_API_KEY: ${ENGLISH_TO_SQL_API_KEY:-}
+      ENGLISH_TO_SQL_PROXY_URL: ${ENGLISH_TO_SQL_PROXY_URL:-}
+      ENGLISH_TO_SQL_PROXY_TOKEN: ${ENGLISH_TO_SQL_PROXY_TOKEN:-}
     ports:
       - "3000:3000"
     volumes:

@@ -1,7 +1,7 @@
-// Generate SQL: saves the question with action "generate", which starts a generation
-// through the English-to-SQL proxy, then keeps saving with action "poll" until the SQL
-// arrives. The browser only talks to PrairieLearn; PrairieLearn's server talks to the
-// proxy. PrairieLearn's own Save and Save & Grade never generate SQL.
+// Generate SQL: saves the question with action "generate", which starts a generation,
+// then keeps saving with action "poll" until the SQL arrives. The browser only talks
+// to PrairieLearn; PrairieLearn's server talks to the configured model service.
+// PrairieLearn's own Save and Save & Grade never generate SQL.
 (function () {
   function inputNumber (input) {
     const value = Number.parseInt(input && input.value, 10)

@@ -24,10 +24,13 @@ MAX_GRADE_ROWS = 10000
 # Model calls per generation: one maps the plan's wording to the dictionary, one
 # turns the normalized plan into code.
 STAGE_COUNT = 2
-# Code generation goes through the course's English-to-SQL proxy (see proxy/README.md),
-# which holds the OpenAI key and enforces the generation limits.
+# Code generation can use the course's asynchronous job proxy or call an
+# OpenAI-compatible chat-completions endpoint directly.
 DEFAULT_MODEL = "gpt-4.1-mini"
 PROXY_REQUEST_TIMEOUT_SECONDS = 5
+DIRECT_REQUEST_TIMEOUT_SECONDS = 8
+JOB_PROXY_TRANSPORT = "job_proxy"
+OPENAI_COMPATIBLE_TRANSPORT = "openai_compatible"
 # parse() waits this long for a quick generation before the browser takes over polling.
 # Keep it well under PrairieLearn's limit on question code (about 10 seconds).
 PROXY_WAIT_SECONDS = 5
@@ -368,6 +371,26 @@ def _question_file(data, relative_path):
 
 def _read_question_file(data, relative_path):
     with open(_question_file(data, relative_path), encoding="utf-8") as file:
+        return file.read()
+
+
+def _course_file(data, relative_path):
+    options = data.get("options") or {}
+    root = options.get("server_files_course_path")
+    if not root:
+        course_path = options.get("course_path")
+        if not course_path:
+            raise FileNotFoundError(relative_path)
+        root = os.path.join(course_path, "serverFilesCourse")
+    root = os.path.realpath(root)
+    path = os.path.realpath(os.path.join(root, relative_path))
+    if os.path.commonpath([root, path]) != root:
+        raise ValueError("Course file paths may not leave serverFilesCourse.")
+    return path
+
+
+def _read_course_file(data, relative_path):
+    with open(_course_file(data, relative_path), encoding="utf-8") as file:
         return file.read()
 
 
@@ -1632,39 +1655,122 @@ def _finish_stage(data, attrs, job, text, trace_id=None):
     )
 
 
-def _proxy_settings(data):
-    """Return the proxy URL, course token, and model.
-
-    Environment variables (local development) take precedence over the question's
-    optional serverFilesQuestion/llm_config.json, which hosted PrairieLearn needs
-    because it passes no environment variables to question code.
-    """
-    config = {}
+def _json_config(text, location):
     try:
-        config = json.loads(_read_question_file(data, "llm_config.json"))
-    except FileNotFoundError:
-        pass
+        config = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise RuntimeError("llm_config.json must contain valid JSON.") from exc
+        raise RuntimeError(f"{location} must contain valid JSON.") from exc
     if not isinstance(config, dict):
-        raise RuntimeError("llm_config.json must contain a JSON object.")
-    url = os.environ.get("ENGLISH_TO_SQL_PROXY_URL") or config.get("proxy_url")
-    token = os.environ.get("ENGLISH_TO_SQL_PROXY_TOKEN") or config.get("token")
-    model = (
-        os.environ.get("ENGLISH_TO_SQL_MODEL") or config.get("model") or DEFAULT_MODEL
+        raise RuntimeError(f"{location} must contain a JSON object.")
+    return config
+
+
+def _environment_generation_config():
+    names = {
+        "transport": "ENGLISH_TO_SQL_TRANSPORT",
+        "model": "ENGLISH_TO_SQL_MODEL",
+        "proxy_url": "ENGLISH_TO_SQL_PROXY_URL",
+        "token": "ENGLISH_TO_SQL_PROXY_TOKEN",
+        "api_url": "ENGLISH_TO_SQL_API_URL",
+        "base_url": "ENGLISH_TO_SQL_BASE_URL",
+        "api_key": "ENGLISH_TO_SQL_API_KEY",
+    }
+    config = {
+        key: os.environ[name].strip()
+        for key, name in names.items()
+        if os.environ.get(name, "").strip()
+    }
+    provider_fields = {
+        "transport",
+        "proxy_url",
+        "token",
+        "api_url",
+        "base_url",
+        "api_key",
+    }
+    return config if provider_fields.intersection(config) else None
+
+
+def _raw_generation_config(data):
+    """Load question config, then course config, then local environment config."""
+    locations = (
+        (
+            "serverFilesQuestion/llm_config.json",
+            lambda: _read_question_file(data, "llm_config.json"),
+        ),
+        (
+            "serverFilesCourse/llm_config.json",
+            lambda: _read_course_file(data, "llm_config.json"),
+        ),
     )
-    if not url or not token:
-        raise RuntimeError("Code generation is not configured. Tell the course staff.")
-    return str(url).rstrip("/"), str(token), str(model)
+    for location, read in locations:
+        try:
+            return _json_config(read(), location), location
+        except FileNotFoundError:
+            continue
+    config = _environment_generation_config()
+    if config is not None:
+        return config, "environment variables"
+    raise RuntimeError("Code generation is not configured. Tell the course staff.")
 
 
-def _proxy_call(data, job, method, body=None):
-    url, token, _model = _proxy_settings(data)
+def _generation_settings(data):
+    config, location = _raw_generation_config(data)
+    transport = str(config.get("transport") or "").strip().lower()
+    if transport in ("proxy", JOB_PROXY_TRANSPORT):
+        transport = JOB_PROXY_TRANSPORT
+    elif transport in ("direct", "openai", OPENAI_COMPATIBLE_TRANSPORT):
+        transport = OPENAI_COMPATIBLE_TRANSPORT
+    elif not transport:
+        if config.get("proxy_url") or config.get("token"):
+            transport = JOB_PROXY_TRANSPORT
+        elif config.get("api_url") or config.get("base_url") or config.get("api_key"):
+            transport = OPENAI_COMPATIBLE_TRANSPORT
+    if transport == JOB_PROXY_TRANSPORT:
+        url = str(config.get("proxy_url") or "").strip().rstrip("/")
+        token = str(config.get("token") or "").strip()
+        model = str(config.get("model") or DEFAULT_MODEL).strip()
+        if not url or not token or not model:
+            raise RuntimeError(
+                f"{location} must define proxy_url, token, and model for job_proxy."
+            )
+        return {
+            "transport": transport,
+            "url": url,
+            "token": token,
+            "model": model,
+            "location": location,
+        }
+    if transport == OPENAI_COMPATIBLE_TRANSPORT:
+        api_url = str(config.get("api_url") or "").strip()
+        base_url = str(config.get("base_url") or "").strip().rstrip("/")
+        if not api_url and base_url:
+            api_url = f"{base_url}/chat/completions"
+        api_key = str(config.get("api_key") or "").strip()
+        model = str(config.get("model") or "").strip()
+        if not api_url or not api_key or not model:
+            raise RuntimeError(
+                f"{location} must define api_url (or base_url), api_key, and model "
+                "for openai_compatible."
+            )
+        return {
+            "transport": transport,
+            "url": api_url.rstrip("/"),
+            "token": api_key,
+            "model": model,
+            "location": location,
+        }
+    raise RuntimeError(
+        f"{location} must set transport to job_proxy or openai_compatible."
+    )
+
+
+def _proxy_call(settings, job, method, body=None):
     request = urllib.request.Request(
-        f"{url}/v1/jobs/{job['key']}",
+        f"{settings['url']}/v1/jobs/{job['key']}",
         data=None if body is None else json.dumps(body).encode("utf-8"),
         headers={
-            "Authorization": f"Bearer {token}",
+            "Authorization": f"Bearer {settings['token']}",
             "Content-Type": "application/json",
             # Cloudflare blocks the default Python-urllib User-Agent (error 1010).
             "User-Agent": "english-to-code",
@@ -1688,6 +1794,67 @@ def _proxy_call(data, job, method, body=None):
         ) from exc
 
 
+def _direct_error(status):
+    if status in (401, 403):
+        return _proxy_error("provider_auth")
+    if status == 429:
+        return _proxy_error("provider_rate_limit")
+    if status >= 500:
+        return _proxy_error("provider_unavailable")
+    return _proxy_error("provider_rejected")
+
+
+def _direct_text(reply):
+    try:
+        content = reply["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError(
+            "The code generation service returned an invalid response. "
+            "Tell the course staff."
+        ) from exc
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        text = "".join(
+            str(item.get("text") or "")
+            for item in content
+            if isinstance(item, dict) and item.get("type") in (None, "text")
+        )
+        if text:
+            return text
+    raise RuntimeError(
+        "The code generation service returned an invalid response. "
+        "Tell the course staff."
+    )
+
+
+def _direct_call(settings, messages):
+    body = {"model": settings["model"], "messages": messages}
+    request = urllib.request.Request(
+        settings["url"],
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {settings['token']}",
+            "Content-Type": "application/json",
+            "User-Agent": "english-to-code",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(
+            request, timeout=DIRECT_REQUEST_TIMEOUT_SECONDS
+        ) as response:
+            reply = json.loads(response.read(1_000_000))
+    except urllib.error.HTTPError as exc:
+        raise _direct_error(exc.code) from exc
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(
+            "The code generation service could not be reached. "
+            "Click Generate again."
+        ) from exc
+    return _direct_text(reply)
+
+
 def _proxy_error(code):
     return RuntimeError(
         PROXY_ERROR_MESSAGES.get(code, "Code generation failed. Click Generate again.")
@@ -1698,7 +1865,8 @@ def _job_state(data, attrs):
     """Generation state for this console.
 
     It lives in params, which PrairieLearn keeps on the server, so students cannot
-    reset it. The proxy is the source of truth for the generation count.
+    reset it. The proxy is the source of truth for proxy generation counts; direct
+    mode keeps its count here.
     """
     job = data["params"].setdefault(attrs["job_name"], {})
     job.setdefault("key", uuid.uuid4().hex)
@@ -1719,11 +1887,10 @@ def _proxy_user(data, job):
     return str(user.get("uid") or user.get("user_id") or f"variant-{job['key']}")
 
 
-def _start_job(data, attrs, job, messages, trace_id):
-    _url, _token, model = _proxy_settings(data)
+def _start_proxy_job(data, attrs, job, messages, trace_id, settings):
     body = {
         "user": _proxy_user(data, job),
-        "model": model,
+        "model": settings["model"],
         "messages": messages,
         # Only the final stage uses up one of the student's generations.
         "counts": job["stage"] == STAGE_COUNT,
@@ -1731,7 +1898,7 @@ def _start_job(data, attrs, job, messages, trace_id):
     }
     for _attempt in range(2):
         body["seq"] = job["seq"] + 1
-        status, reply = _proxy_call(data, job, "POST", body)
+        status, reply = _proxy_call(settings, job, "POST", body)
         if status == 409 and reply.get("error") == "stale_seq":
             # The proxy has a newer job than params recorded; catch up and retry once.
             job["seq"] = int(reply.get("seq") or job["seq"])
@@ -1742,7 +1909,7 @@ def _start_job(data, attrs, job, messages, trace_id):
         "proxy_job_started",
         stage=job["stage"],
         seq=body["seq"],
-        model=model,
+        model=settings["model"],
         http_status=status,
         error=reply.get("error", "none"),
     )
@@ -1754,14 +1921,14 @@ def _start_job(data, attrs, job, messages, trace_id):
         job["left"] = reply["generations_left"]
 
 
-def _advance_job(data, attrs, job, trace_id, wait_seconds):
+def _advance_proxy_job(data, attrs, job, trace_id, wait_seconds, settings):
     """Check the job, starting the next stage whenever one finishes.
 
     Returns the final code, or None if a stage is still running after wait_seconds.
     """
     deadline = time.monotonic() + wait_seconds
     while True:
-        status, reply = _proxy_call(data, job, "GET")
+        status, reply = _proxy_call(settings, job, "GET")
         if status != 200 or reply.get("seq") != job["seq"]:
             raise _proxy_error(reply.get("error"))
         if isinstance(reply.get("generations_left"), int):
@@ -1788,12 +1955,34 @@ def _advance_job(data, attrs, job, trace_id, wait_seconds):
             if code is not None:
                 job["pending"] = False
                 return code
-            _start_job(data, attrs, job, next_messages, trace_id)
+            _start_proxy_job(data, attrs, job, next_messages, trace_id, settings)
             continue
         if time.monotonic() >= deadline:
             _log_event(trace_id, "proxy_job_still_running", stage=job["stage"])
             return None
         time.sleep(PROXY_CHECK_INTERVAL_SECONDS)
+
+
+def _advance_direct_job(data, attrs, job, trace_id, settings):
+    messages = job.pop("direct_messages", None)
+    if not isinstance(messages, list):
+        raise RuntimeError("The direct generation state is missing. Click Generate again.")
+    _log_event(
+        trace_id,
+        "direct_request_started",
+        stage=job["stage"],
+        model=settings["model"],
+    )
+    text = _direct_call(settings, messages)
+    next_messages, code = _finish_stage(data, attrs, job, text, trace_id)
+    if code is None:
+        job["direct_messages"] = next_messages
+        job["pending"] = True
+        return None
+    job["pending"] = False
+    job.pop("direct_messages", None)
+    job["left"] = max(0, _generations_left(data, attrs) - 1)
+    return code
 
 
 def _generate(data, attrs, job, source, trace_id):
@@ -1802,12 +1991,25 @@ def _generate(data, attrs, job, source, trace_id):
         raise RuntimeError("Code is already being generated. Wait for it to finish.")
     if not source:
         raise ValueError("Enter an English analysis plan before clicking Generate.")
+    settings = _generation_settings(data)
+    if settings["transport"] == OPENAI_COMPATIBLE_TRANSPORT and _generations_left(
+        data, attrs
+    ) <= 0:
+        raise _proxy_error("generation_limit")
     messages = _first_stage_messages(data, attrs, source, trace_id)
     job["source"] = source
     job["stage"] = 1
     job["mapping_attempt"] = 1
-    _start_job(data, attrs, job, messages, trace_id)
-    return _advance_job(data, attrs, job, trace_id, PROXY_WAIT_SECONDS)
+    job["transport"] = settings["transport"]
+    if settings["transport"] == OPENAI_COMPATIBLE_TRANSPORT:
+        job["pending"] = True
+        job["direct_messages"] = messages
+        return _advance_direct_job(data, attrs, job, trace_id, settings)
+    job.pop("direct_messages", None)
+    _start_proxy_job(data, attrs, job, messages, trace_id, settings)
+    return _advance_proxy_job(
+        data, attrs, job, trace_id, PROXY_WAIT_SECONDS, settings
+    )
 
 
 def _run_generation(data, attrs, job, action, source, trace_id):
@@ -1821,7 +2023,23 @@ def _run_generation(data, attrs, job, action, source, trace_id):
         if action == "generate":
             code = _generate(data, attrs, job, source, trace_id)
         elif action == "poll" and job["pending"]:
-            code = _advance_job(data, attrs, job, trace_id, PROXY_POLL_WAIT_SECONDS)
+            settings = _generation_settings(data)
+            transport = job.get("transport") or JOB_PROXY_TRANSPORT
+            if settings["transport"] != transport:
+                raise RuntimeError(
+                    "The code generation configuration changed. Click Generate again."
+                )
+            if transport == OPENAI_COMPATIBLE_TRANSPORT:
+                code = _advance_direct_job(data, attrs, job, trace_id, settings)
+            else:
+                code = _advance_proxy_job(
+                    data,
+                    attrs,
+                    job,
+                    trace_id,
+                    PROXY_POLL_WAIT_SECONDS,
+                    settings,
+                )
         if code is not None:
             _log_event(
                 trace_id,

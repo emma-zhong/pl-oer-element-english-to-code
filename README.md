@@ -35,8 +35,9 @@ hidden tests, or original question text.
 ## Current support
 
 The Fall 2026 user study used OpenAI `gpt-4.1-mini` through a separately deployed
-asynchronous job proxy. This proxy is not a standard OpenAI-compatible provider
-endpoint. SQL is the primary tested mode. A pandas adapter is also included.
+asynchronous job proxy. The element now also supports direct OpenAI-compatible
+chat-completions endpoints for local development or production. SQL is the primary
+tested mode. A pandas adapter is also included.
 
 > **Polars is not supported.** The Polars adapter does not currently work, even when
 > the package is installed. Do not use `output-mode="polars"`.
@@ -46,15 +47,14 @@ endpoint. SQL is the primary tested mode. A pandas adapter is also included.
 Requirements:
 
 - Docker with Docker Compose
-- A deployed asynchronous job proxy and a token issued by that proxy
-- Outbound HTTPS access from PrairieLearn to the proxy
+- An OpenAI-compatible chat-completions endpoint and API key, or a deployed job proxy
+- Outbound HTTPS access from PrairieLearn to the selected service
 
-This repository does not include or start the proxy. The proxy must be deployed
-separately and be reachable from PrairieLearn, typically through a cloud-hosted URL
-in production. Standard provider endpoints such as `https://api.openai.com/v1` and
-`https://api.anthropic.com/v1/` are not drop-in replacements: the element submits and
-polls jobs through the proxy's `/v1/jobs/...` API. Provider API keys belong in the
-proxy deployment, not in PrairieLearn's environment file.
+The direct transport sends standard `model` and `messages` fields to a configured
+chat-completions URL. The job-proxy transport uses the existing asynchronous
+`/v1/jobs/...` API and keeps provider credentials, rate limits, and generation limits
+in a separately deployed service. This repository does not include or start that
+proxy.
 
 No separate autograder container is required.
 
@@ -64,13 +64,18 @@ Create a private environment file:
 cp .devcontainer/.env.example .devcontainer/.env
 ```
 
-Set these values in `.devcontainer/.env`:
+The example file defaults to direct mode. Set its API URL, key, and model:
 
 ```text
-ENGLISH_TO_SQL_PROXY_URL=https://YOUR_PROXY_HOST
-ENGLISH_TO_SQL_PROXY_TOKEN=replace-with-your-private-token
+ENGLISH_TO_SQL_TRANSPORT=openai_compatible
+ENGLISH_TO_SQL_BASE_URL=https://api.openai.com/v1
+ENGLISH_TO_SQL_API_KEY=replace-with-your-private-api-key
 ENGLISH_TO_SQL_MODEL=gpt-4.1-mini
 ```
+
+To use the asynchronous proxy locally instead, set `ENGLISH_TO_SQL_TRANSPORT` to
+`job_proxy` and provide `ENGLISH_TO_SQL_PROXY_URL` and
+`ENGLISH_TO_SQL_PROXY_TOKEN`.
 
 Start PrairieLearn:
 
@@ -82,16 +87,49 @@ docker compose --env-file .devcontainer/.env \
 Open <http://localhost:3000>, select **Examples**, and open **Example Questions**.
 Stop PrairieLearn with the same command, replacing `up` with `down`.
 
-If the element reports `Code generation is not configured`, PrairieLearn did not
-receive a nonempty `ENGLISH_TO_SQL_PROXY_URL` or `ENGLISH_TO_SQL_PROXY_TOKEN`.
-Check those exact variable names and recreate the container after changing `.env`:
+After changing `.env`, recreate the container so it receives the new values:
 
 ```bash
 docker compose --env-file .devcontainer/.env \
   -f .devcontainer/docker-compose.yml up -d --force-recreate
 ```
 
-Never commit `.devcontainer/.env`, `llm_config.json`, an API key, or a proxy token.
+## Configure a hosted course
+
+The element loads the first `llm_config.json` it finds in this order:
+
+1. `serverFilesQuestion/llm_config.json`, for a question-specific override
+2. `serverFilesCourse/llm_config.json`, for the course default
+3. Environment variables, primarily for local Docker development
+
+For a direct OpenAI-compatible endpoint, use:
+
+```json
+{
+  "transport": "openai_compatible",
+  "api_url": "https://api.openai.com/v1/chat/completions",
+  "api_key": "replace-with-your-private-api-key",
+  "model": "gpt-4.1-mini"
+}
+```
+
+`base_url` can replace `api_url`; the element appends `/chat/completions` to it.
+
+For the asynchronous job proxy, use:
+
+```json
+{
+  "transport": "job_proxy",
+  "proxy_url": "https://YOUR_PROXY_HOST",
+  "token": "replace-with-your-private-proxy-token",
+  "model": "gpt-4.1-mini"
+}
+```
+
+The repository includes `serverFilesCourse/llm_config.json.example` and question-level
+examples. Actual `llm_config.json` files and `.devcontainer/.env` are ignored here to
+protect credentials. Supply an actual config only through a private course deployment,
+and never commit an API key or proxy token to a public repository.
 
 ## Create a question
 
