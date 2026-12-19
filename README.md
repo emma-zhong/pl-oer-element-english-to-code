@@ -102,6 +102,21 @@ The element loads the first `llm_config.json` it finds in this order:
 2. `serverFilesCourse/llm_config.json`, for the course default
 3. Environment variables, primarily for local Docker development
 
+The first configuration found is used as a complete configuration; values are not
+merged across locations.
+
+### Model-service configuration parameters
+
+| Parameter | Type and requirement | Description |
+| --- | --- | --- |
+| `transport` | string (optional; inferred) | `openai_compatible` or `job_proxy`. Inferred from the matching URL or credential fields when omitted. |
+| `model` | string (direct: required; proxy default: `"gpt-4.1-mini"`) | Model name sent to the service. |
+| `api_url` | URL (direct: required unless `base_url` is set) | Exact chat-completions endpoint. |
+| `base_url` | URL (direct: required unless `api_url` is set) | API base URL; `/chat/completions` is appended. |
+| `api_key` | string (direct: required) | Bearer credential for the direct endpoint. |
+| `proxy_url` | URL (proxy: required) | Proxy base URL; `/v1/jobs/{job_key}` is appended. |
+| `token` | string (proxy: required) | Bearer credential issued by the proxy. |
+
 For a direct OpenAI-compatible endpoint, use:
 
 ```json
@@ -131,18 +146,24 @@ examples. Actual `llm_config.json` files and `.devcontainer/.env` are ignored he
 protect credentials. Supply an actual config only through a private course deployment,
 and never commit an API key or proxy token to a public repository.
 
+### Local environment variables
+
+Docker Compose maps these provider variables to the corresponding configuration fields:
+
+| Environment variable | Required or default | `llm_config.json` field |
+| --- | --- | --- |
+| `ENGLISH_TO_SQL_TRANSPORT` | optional; inferred when omitted | `transport` |
+| `ENGLISH_TO_SQL_MODEL` | default: `gpt-4.1-mini` in Docker Compose | `model` |
+| `ENGLISH_TO_SQL_API_URL` | required for direct mode unless `ENGLISH_TO_SQL_BASE_URL` is set | `api_url` |
+| `ENGLISH_TO_SQL_BASE_URL` | required for direct mode unless `ENGLISH_TO_SQL_API_URL` is set | `base_url` |
+| `ENGLISH_TO_SQL_API_KEY` | required for direct mode | `api_key` |
+| `ENGLISH_TO_SQL_PROXY_URL` | required for proxy mode | `proxy_url` |
+| `ENGLISH_TO_SQL_PROXY_TOKEN` | required for proxy mode | `token` |
+| `ENGLISH_TO_CODE_LOG_FILE` | optional; default: `/tmp/english-to-code.log` | Server log path; not part of `llm_config.json`. |
+
 ## Create a question
 
-Copy one of the example question directories and give it a descriptive name and a
-fresh UUID. Each question provides:
-
-- CSV data in `serverFilesQuestion/`
-- `database_schema.json` for tables and columns
-- `canonical_dictionary.yml` for supported operations and modifiers
-- `query_intents.yml` for question-specific interpretation rules
-- a reference implementation in `server.py`
-
-Add the element to `question.html`:
+Copy an example question, give it a fresh UUID, and add the element to `question.html`:
 
 ```html
 <english-to-code
@@ -160,7 +181,50 @@ Add the element to `question.html`:
 </english-to-code>
 ```
 
-Answer names must be unique within a question.
+### Element attributes
+
+| Attribute | Type and requirement | Description |
+| --- | --- | --- |
+| `answers-name` | string (required) | Unique answer name; prefixes the element's saved state and telemetry. |
+| `input-modes` | string (required; only `"english"`) | Student input mode. |
+| `output-mode` | string (required): `"sql"`, `"pandas"`, or `"polars"` | Generated language. Polars is accepted but currently unsupported. |
+| `dictionary` | string (required) | Canonical dictionary path in `serverFilesQuestion`. |
+| `intent-spec` | string (required) | Instructor rule file path in `serverFilesQuestion`. |
+| `data-source` | string (required unless `database-schema` is set) | Single CSV path; its basename becomes the table name. |
+| `database-schema` | string (required unless `data-source` is set) | JSON schema path for one or more CSV-backed tables. |
+| `reference-name` | string (optional; default: none) | Key in `data["correct_answers"]`. Without it, preview works but grading and the answer reference are disabled. |
+| `generated-code-editable` | boolean (optional; default: `false`) | Lets students edit generated code. |
+| `row-limit` | positive integer (optional; default: `20`) | Preview row limit; grading is capped separately at 10,000 rows. |
+| `max-runs` | positive integer (optional; default: `10`) | Generation limit. Direct mode tracks it in params; proxy mode tracks it in the proxy. |
+| `time-limit-minutes` | nonnegative integer (optional; default: `0`) | Countdown and telemetry limit; `0` disables it. It does not currently affect scoring. |
+| `weight` | integer (optional; default: `1`) | PrairieLearn partial-score weight when grading is enabled. |
+| `input-label` | string (optional; default: `"Describe your analysis plan in English"`) | Plan-input label. |
+| `code-label` | string (optional; mode default) | Generated-code label; defaults to `<mode> (generated, editable)`. |
+
+### Referenced files and server data
+
+| Input | Requirement | Description |
+| --- | --- | --- |
+| CSV data | required through `data-source` or table `source` | Needs a nonempty, case-insensitively unique header. Types are inferred unless declared. |
+| Canonical dictionary | required by `dictionary` | YAML `operations:` and/or `modifiers:` entries mapping unique phrases to descriptions. At least one entry is required. |
+| Intent specification | required by `intent-spec` | Question-specific interpretation and output rules for the second model call. |
+| Reference program | optional through `reference-name` | Set in `data["correct_answers"]`; grading compares result rows, not code text. |
+
+### `database-schema` JSON parameters
+
+The schema needs a nonempty `tables` array. Each table reads a CSV in
+`serverFilesQuestion`.
+
+| Parameter | Type and requirement | Description |
+| --- | --- | --- |
+| `tables` | array (required, nonempty) | Table objects with case-insensitively unique names. |
+| `tables[].name` | string (required) | SQLite table/DataFrame name; Python modes require a safe identifier. |
+| `tables[].source` | string (required) | CSV path in `serverFilesQuestion`. |
+| `tables[].description` | string (optional; default: empty) | Table description supplied to the model. |
+| `tables[].columns` | array (optional) | Metadata for every CSV header, in exact order. |
+| `tables[].columns[].name` | string (required with `columns`) | Exact CSV header. |
+| `tables[].columns[].type` | string (optional; inferred) | `INTEGER`, `REAL`, or `TEXT`. |
+| `tables[].columns[].description` | string (optional; default: empty) | Column description supplied to the model. |
 
 ## Safety and grading
 
