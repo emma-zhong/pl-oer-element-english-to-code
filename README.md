@@ -34,8 +34,9 @@ hidden tests, or original question text.
 
 ## Current support
 
-The Fall 2026 user study used OpenAI `gpt-4.1-mini` through an OpenAI-compatible
-asynchronous proxy. SQL is the primary tested mode. A pandas adapter is also included.
+The Fall 2026 user study used OpenAI `gpt-4.1-mini` through a separately deployed
+asynchronous job proxy. This proxy is not a standard OpenAI-compatible provider
+endpoint. SQL is the primary tested mode. A pandas adapter is also included.
 
 > **Polars is not supported.** The Polars adapter does not currently work, even when
 > the package is installed. Do not use `output-mode="polars"`.
@@ -45,8 +46,15 @@ asynchronous proxy. SQL is the primary tested mode. A pandas adapter is also inc
 Requirements:
 
 - Docker with Docker Compose
-- An OpenAI-compatible proxy URL and private token
+- A deployed asynchronous job proxy and a token issued by that proxy
 - Outbound HTTPS access from PrairieLearn to the proxy
+
+This repository does not include or start the proxy. The proxy must be deployed
+separately and be reachable from PrairieLearn, typically through a cloud-hosted URL
+in production. Standard provider endpoints such as `https://api.openai.com/v1` and
+`https://api.anthropic.com/v1/` are not drop-in replacements: the element submits and
+polls jobs through the proxy's `/v1/jobs/...` API. Provider API keys belong in the
+proxy deployment, not in PrairieLearn's environment file.
 
 No separate autograder container is required.
 
@@ -73,6 +81,15 @@ docker compose --env-file .devcontainer/.env \
 
 Open <http://localhost:3000>, select **Examples**, and open **Example Questions**.
 Stop PrairieLearn with the same command, replacing `up` with `down`.
+
+If the element reports `Code generation is not configured`, PrairieLearn did not
+receive a nonempty `ENGLISH_TO_SQL_PROXY_URL` or `ENGLISH_TO_SQL_PROXY_TOKEN`.
+Check those exact variable names and recreate the container after changing `.env`:
+
+```bash
+docker compose --env-file .devcontainer/.env \
+  -f .devcontainer/docker-compose.yml up -d --force-recreate
+```
 
 Never commit `.devcontainer/.env`, `llm_config.json`, an API key, or a proxy token.
 
