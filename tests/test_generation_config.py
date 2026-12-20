@@ -140,6 +140,19 @@ class GenerationConfigTests(unittest.TestCase):
         self.assertEqual(body, {"model": "test-model", "messages": messages})
         self.assertEqual(request.get_header("Authorization"), "Bearer secret")
 
+    def test_direct_errors_show_safe_categories(self):
+        cases = (
+            (401, {}, "API key or token"),
+            (429, {"error": {"code": "insufficient_quota"}}, "quota or billing"),
+            (429, {"error": {"code": "rate_limit_exceeded"}}, "rate limit"),
+            (400, {"error": {"code": "model_not_found"}}, "model is unavailable"),
+            (400, {"error": {"code": "invalid_request"}}, "rejected"),
+            (503, {}, "temporarily unavailable"),
+        )
+        for status, reply, expected in cases:
+            with self.subTest(status=status, reply=reply):
+                self.assertIn(expected, str(element._direct_error(status, reply)))
+
     def test_direct_mode_uses_one_model_call_per_poll(self):
         attrs = {"job_name": "job", "max_runs": 10}
         job = {

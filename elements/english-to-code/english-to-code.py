@@ -38,7 +38,6 @@ PROXY_POLL_WAIT_SECONDS = 2
 PROXY_CHECK_INTERVAL_SECONDS = 0.5
 # Dictionary-mapping calls per generation, counting retries after a failed validation.
 MAX_MAPPING_ATTEMPTS = 3
-STAFF_PROBLEM = "Code generation is unavailable right now. Tell the course staff."
 PROXY_ERROR_MESSAGES = {
     "generation_limit": "You have used all of the code generations for this question.",
     "user_daily_limit": "You have reached today's code generation limit. Try again tomorrow.",
@@ -47,21 +46,42 @@ PROXY_ERROR_MESSAGES = {
     ),
     "busy": "Code is already being generated. Wait for it to finish.",
     "rate_limited": (
-        "The SQL generation service is busy. Wait a minute, then click Generate SQL again."
+        "Code generation failed: the proxy rate limit was reached. Wait a minute, "
+        "then click Generate again."
     ),
     "provider_rate_limit": (
-        "The code generation service is busy. Wait a minute, then click Generate again."
+        "Code generation failed: the model provider rate limit was reached. Wait a "
+        "minute, then click Generate again."
     ),
     "provider_unavailable": (
-        "The code generation service is temporarily unavailable. Click Generate again."
+        "Code generation failed: the model service is temporarily unavailable. "
+        "Click Generate again."
     ),
     "timeout": "Code generation took too long. Click Generate again.",
-    "provider_quota": STAFF_PROBLEM,
-    "provider_auth": STAFF_PROBLEM,
-    "provider_rejected": STAFF_PROBLEM,
-    "unauthorized": STAFF_PROBLEM,
-    "model_not_allowed": STAFF_PROBLEM,
-    "bad_request": STAFF_PROBLEM,
+    "provider_quota": (
+        "Code generation failed: the model provider reported unavailable quota or "
+        "billing. Tell the course staff."
+    ),
+    "provider_auth": (
+        "Code generation failed: the model service rejected its API key or token. "
+        "Tell the course staff."
+    ),
+    "unauthorized": (
+        "Code generation failed: the proxy rejected its course token. "
+        "Tell the course staff."
+    ),
+    "model_not_allowed": (
+        "Code generation failed: the configured model is unavailable or not allowed. "
+        "Tell the course staff."
+    ),
+    "provider_rejected": (
+        "Code generation failed: the model service rejected the endpoint, model, or "
+        "request. Tell the course staff."
+    ),
+    "bad_request": (
+        "Code generation failed: the proxy rejected the request configuration. "
+        "Tell the course staff."
+    ),
 }
 MAX_FRAME_ROWS = 100000
 MAX_JOIN_PRODUCT = 2000000
@@ -1794,13 +1814,25 @@ def _proxy_call(settings, job, method, body=None):
         ) from exc
 
 
-def _direct_error(status):
+def _direct_error(status, reply=None):
+    error = reply.get("error") if isinstance(reply, dict) else {}
+    error = error if isinstance(error, dict) else {}
+    provider_code = str(error.get("code") or "").lower()
+    provider_type = str(error.get("type") or "").lower()
     if status in (401, 403):
         return _proxy_error("provider_auth")
     if status == 429:
+        if (
+            "quota" in provider_code
+            or "quota" in provider_type
+            or "billing" in provider_code
+        ):
+            return _proxy_error("provider_quota")
         return _proxy_error("provider_rate_limit")
     if status >= 500:
         return _proxy_error("provider_unavailable")
+    if status == 400 and ("model" in provider_code or "model" in provider_type):
+        return _proxy_error("model_not_allowed")
     return _proxy_error("provider_rejected")
 
 
@@ -1846,7 +1878,11 @@ def _direct_call(settings, messages):
         ) as response:
             reply = json.loads(response.read(1_000_000))
     except urllib.error.HTTPError as exc:
-        raise _direct_error(exc.code) from exc
+        try:
+            reply = json.loads(exc.read(100_000))
+        except (OSError, ValueError):
+            reply = {}
+        raise _direct_error(exc.code, reply) from exc
     except (OSError, ValueError) as exc:
         raise RuntimeError(
             "The code generation service could not be reached. "
