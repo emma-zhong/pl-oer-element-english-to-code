@@ -42,68 +42,23 @@ tested mode. A pandas adapter is also included.
 > **Polars is not supported.** The Polars adapter does not currently work, even when
 > the package is installed. Do not use `output-mode="polars"`.
 
-## Run locally
+## Configure model access
 
-Requirements:
+The element loads the first configuration it finds in this order:
 
-- Docker with Docker Compose
-- An OpenAI-compatible chat-completions endpoint and API key, or a deployed job proxy
-- Outbound HTTPS access from PrairieLearn to the selected service
-
-The direct transport sends standard `model` and `messages` fields to a configured
-chat-completions URL. The job-proxy transport uses the existing asynchronous
-`/v1/jobs/...` API and keeps provider credentials, rate limits, and generation limits
-in a separately deployed service. This repository does not include or start that
-proxy.
-
-No separate autograder container is required.
-
-Create a private environment file:
-
-```bash
-cp .devcontainer/.env.example .devcontainer/.env
-```
-
-The example file defaults to direct mode. Set its API URL, key, and model:
-
-```text
-ENGLISH_TO_SQL_TRANSPORT=openai_compatible
-ENGLISH_TO_SQL_BASE_URL=https://api.openai.com/v1
-ENGLISH_TO_SQL_API_KEY=replace-with-your-private-api-key
-ENGLISH_TO_SQL_MODEL=gpt-4.1-mini
-```
-
-To use the asynchronous proxy locally instead, set `ENGLISH_TO_SQL_TRANSPORT` to
-`job_proxy` and provide `ENGLISH_TO_SQL_PROXY_URL` and
-`ENGLISH_TO_SQL_PROXY_TOKEN`.
-
-Start PrairieLearn:
-
-```bash
-docker compose --env-file .devcontainer/.env \
-  -f .devcontainer/docker-compose.yml up
-```
-
-Open <http://localhost:3000>, select **Examples**, and open **Example Questions**.
-Stop PrairieLearn with the same command, replacing `up` with `down`.
-
-After changing `.env`, recreate the container so it receives the new values:
-
-```bash
-docker compose --env-file .devcontainer/.env \
-  -f .devcontainer/docker-compose.yml up -d --force-recreate
-```
-
-## Configure a hosted course
-
-The element loads the first `llm_config.json` it finds in this order:
-
-1. `serverFilesQuestion/llm_config.json`, for a question-specific override
-2. `serverFilesCourse/llm_config.json`, for the course default
-3. Environment variables, primarily for local Docker development
+1. `serverFilesQuestion/pl_english_to_code_llm_config.json`, for a
+   question-specific override
+2. `serverFilesCourse/pl_english_to_code_llm_config.json`, for the course default
+3. Environment variables, as an optional convenience for local testing
 
 The first configuration found is used as a complete configuration; values are not
-merged across locations.
+merged across locations. A valid JSON file is sufficient both locally and in a hosted
+course; `.env` values are not required.
+
+Set `transport` to `openai_compatible` to call an OpenAI-compatible
+chat-completions endpoint directly. Set it to `job_proxy` to call the asynchronous
+`/v1/jobs/...` API. The proxy must already be deployed and network-accessible; the
+element does not create, start, host, or manage it.
 
 ### Model-service configuration parameters
 
@@ -141,16 +96,19 @@ For the asynchronous job proxy, use:
 }
 ```
 
-The repository includes `serverFilesCourse/llm_config.json.example` and question-level
-examples. Actual `llm_config.json` files and `.devcontainer/.env` are ignored here to
-protect credentials. Supply an actual config only through a private course deployment,
-and never commit an API key or proxy token to a public repository.
+The repository includes
+`serverFilesCourse/pl_english_to_code_llm_config.json.example` and question-level
+examples. Actual `pl_english_to_code_llm_config.json` files and `.devcontainer/.env`
+are ignored here to protect credentials. Supply an actual config only through a
+private course deployment, and never commit an API key or proxy token to a public
+repository.
 
-### Local environment variables
+### Optional local `.env` configuration
 
-Docker Compose maps these provider variables to the corresponding configuration fields:
+For convenience during local testing, you may use `.devcontainer/.env` instead of a
+JSON file. Docker Compose maps these variables to the corresponding fields:
 
-| Environment variable | Required or default | `llm_config.json` field |
+| Environment variable | Required or default | JSON field |
 | --- | --- | --- |
 | `ENGLISH_TO_SQL_TRANSPORT` | optional; inferred when omitted | `transport` |
 | `ENGLISH_TO_SQL_MODEL` | default: `gpt-4.1-mini` in Docker Compose | `model` |
@@ -159,7 +117,47 @@ Docker Compose maps these provider variables to the corresponding configuration 
 | `ENGLISH_TO_SQL_API_KEY` | required for direct mode | `api_key` |
 | `ENGLISH_TO_SQL_PROXY_URL` | required for proxy mode | `proxy_url` |
 | `ENGLISH_TO_SQL_PROXY_TOKEN` | required for proxy mode | `token` |
-| `ENGLISH_TO_CODE_LOG_FILE` | optional; default: `/tmp/english-to-code.log` | Server log path; not part of `llm_config.json`. |
+| `ENGLISH_TO_CODE_LOG_FILE` | optional; default: `/tmp/english-to-code.log` | Server log path; not part of the JSON config. |
+
+## Run locally
+
+Requirements:
+
+- Docker with Docker Compose
+- An OpenAI-compatible chat-completions endpoint and API key, or a separately running
+  job proxy
+- Outbound HTTPS access from PrairieLearn to the selected service
+
+Configure model access with a question- or course-level JSON file as described above,
+then start PrairieLearn:
+
+```bash
+docker compose -f .devcontainer/docker-compose.yml up
+```
+
+Alternatively, create a private `.env` file:
+
+```bash
+cp .devcontainer/.env.example .devcontainer/.env
+```
+
+Then start PrairieLearn with those environment variables:
+
+```bash
+docker compose --env-file .devcontainer/.env \
+  -f .devcontainer/docker-compose.yml up
+```
+
+Open <http://localhost:3000>, select **Examples**, and open **Example Questions**.
+Stop PrairieLearn with the same command, replacing `up` with `down`. No separate
+autograder container is required.
+
+After changing `.env`, recreate the container so it receives the new values:
+
+```bash
+docker compose --env-file .devcontainer/.env \
+  -f .devcontainer/docker-compose.yml up -d --force-recreate
+```
 
 ## Create a question
 

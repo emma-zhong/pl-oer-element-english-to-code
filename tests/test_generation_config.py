@@ -31,6 +31,7 @@ def _load_element_module():
 
 
 element = _load_element_module()
+CONFIG_FILENAME = "pl_english_to_code_llm_config.json"
 
 
 class GenerationConfigTests(unittest.TestCase):
@@ -59,7 +60,7 @@ class GenerationConfigTests(unittest.TestCase):
 
     def test_question_config_wins_over_course_and_environment(self):
         self._write(
-            self.question_files / "llm_config.json",
+            self.question_files / CONFIG_FILENAME,
             {
                 "proxy_url": "https://proxy.example",
                 "token": "question-token",
@@ -67,7 +68,7 @@ class GenerationConfigTests(unittest.TestCase):
             },
         )
         self._write(
-            self.course_files / "llm_config.json",
+            self.course_files / CONFIG_FILENAME,
             {
                 "transport": "openai_compatible",
                 "api_url": "https://course.example/v1/chat/completions",
@@ -89,7 +90,7 @@ class GenerationConfigTests(unittest.TestCase):
 
     def test_course_config_supports_direct_base_url(self):
         self._write(
-            self.course_files / "llm_config.json",
+            self.course_files / CONFIG_FILENAME,
             {
                 "transport": "openai_compatible",
                 "base_url": "https://gateway.example/v1/",
@@ -103,7 +104,10 @@ class GenerationConfigTests(unittest.TestCase):
         self.assertEqual(
             settings["url"], "https://gateway.example/v1/chat/completions"
         )
-        self.assertEqual(settings["location"], "serverFilesCourse/llm_config.json")
+        self.assertEqual(
+            settings["location"],
+            "serverFilesCourse/pl_english_to_code_llm_config.json",
+        )
 
     def test_environment_is_the_local_fallback(self):
         environment = {

@@ -1,6 +1,6 @@
 .DS_Store
 .env
 .devcontainer/.env
-**/llm_config.json
+**/pl_english_to_code_llm_config.json
 **/__pycache__/
 *.pyc

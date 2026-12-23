@@ -31,6 +31,7 @@ PROXY_REQUEST_TIMEOUT_SECONDS = 5
 DIRECT_REQUEST_TIMEOUT_SECONDS = 8
 JOB_PROXY_TRANSPORT = "job_proxy"
 OPENAI_COMPATIBLE_TRANSPORT = "openai_compatible"
+LLM_CONFIG_FILENAME = "pl_english_to_code_llm_config.json"
 # parse() waits this long for a quick generation before the browser takes over polling.
 # Keep it well under PrairieLearn's limit on question code (about 10 seconds).
 PROXY_WAIT_SECONDS = 5
@@ -1715,12 +1716,12 @@ def _raw_generation_config(data):
     """Load question config, then course config, then local environment config."""
     locations = (
         (
-            "serverFilesQuestion/llm_config.json",
-            lambda: _read_question_file(data, "llm_config.json"),
+            f"serverFilesQuestion/{LLM_CONFIG_FILENAME}",
+            lambda: _read_question_file(data, LLM_CONFIG_FILENAME),
         ),
         (
-            "serverFilesCourse/llm_config.json",
-            lambda: _read_course_file(data, "llm_config.json"),
+            f"serverFilesCourse/{LLM_CONFIG_FILENAME}",
+            lambda: _read_course_file(data, LLM_CONFIG_FILENAME),
         ),
     )
     for location, read in locations:
